@@ -1,210 +1,185 @@
 name: CI
-
 on:
-  pull_request:
-    branches: [ "main" ]
-  push:
-    branches: [ "main" ]
-  workflow_dispatch:
-
+  push: null
+  workflow_dispatch: null
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
-
 env:
   RUST_BACKTRACE: 1
-  RUSTFLAGS: '--codegen=debuginfo=0 --deny=warnings -A unused_assignments'
-  RUSTDOCFLAGS: '--deny=warnings -A unused_assignments'
+  RUSTFLAGS: --codegen=debuginfo=0 --deny=warnings -A unused_assignments
+  RUSTDOCFLAGS: --deny=warnings -A unused_assignments
   CARGO_TERM_COLOR: always
   ZNG_TP_LICENSES: false
   NEXTEST_RETRIES: 3
-  # CARGO_NET_RETRY: 20
-  # CARGO_HTTP_MULTIPLEXING: false
-
 jobs:
   check-ubuntu:
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - name: Install dependencies
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update -o Acquire::Retries=5 
-          sudo apt install libfontconfig1-dev -o Acquire::Retries=5  -y
-          sudo apt install libasound2-dev -o Acquire::Retries=5 -y
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do version --verbose
-      - run: cargo do fmt --check --full
-      - run: cargo do check
-      - run: cargo do l10n --all --check
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - name: Install dependencies
+      timeout-minutes: 5
+      run: "sudo apt-get update -o Acquire::Retries=5 \nsudo apt install libfontconfig1-dev -o Acquire::Retries=5\
+        \  -y\nsudo apt install libasound2-dev -o Acquire::Retries=5 -y\n"
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do version --verbose
+    - run: cargo do fmt --check --full
+    - run: cargo do check
+    - run: cargo do l10n --all --check
   check-macos:
     permissions:
       contents: read
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do version --verbose
-      - run: cargo do fmt --check --full
-      - run: cargo do check
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do version --verbose
+    - run: cargo do fmt --check --full
+    - run: cargo do check
   check-windows:
     permissions:
       contents: read
     runs-on: windows-latest
     env:
-      CC: 'clang-cl'
-      CXX: 'clang-cl'
+      CC: clang-cl
+      CXX: clang-cl
     steps:
-      - uses: actions/checkout@v7
-      - uses: ZhongRuoyu/setup-llvm@v0
-        with:
-          llvm-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do version --verbose
-      - run: cargo do fmt --check --full
-      - run: cargo do check
+    - uses: actions/checkout@v7
+    - uses: ZhongRuoyu/setup-llvm@v0
+      with:
+        llvm-version: 22
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do version --verbose
+    - run: cargo do fmt --check --full
+    - run: cargo do check
   check-release:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - name: Install dependencies
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update -o Acquire::Retries=5 
-          sudo apt install libfontconfig1-dev -o Acquire::Retries=5  -y
-          sudo apt install libasound2-dev -o Acquire::Retries=5 -y
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo check --workspace --examples --tests --release
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - name: Install dependencies
+      timeout-minutes: 5
+      run: "sudo apt-get update -o Acquire::Retries=5 \nsudo apt install libfontconfig1-dev -o Acquire::Retries=5\
+        \  -y\nsudo apt install libasound2-dev -o Acquire::Retries=5 -y\n"
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo check --workspace --examples --tests --release
   check-wasm:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:  
-          targets: wasm32-unknown-unknown
-          components: clippy, rustfmt
-      - name: install wasm-pack
-        uses: baptiste0928/cargo-install@v3
-        with:
-          crate: wasm-pack
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do run-wasm multi --no-serve
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: wasm32-unknown-unknown
+        components: clippy, rustfmt
+    - name: install wasm-pack
+      uses: baptiste0928/cargo-install@v3
+      with:
+        crate: wasm-pack
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do run-wasm multi --no-serve
   check-android:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:  
-          targets: aarch64-linux-android, armv7-linux-androideabi
-          components: clippy, rustfmt
-      - name: install cargo-ndk
-        uses: baptiste0928/cargo-install@v3
-        with:
-          crate: cargo-ndk
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do build-apk multi
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: aarch64-linux-android, armv7-linux-androideabi
+        components: clippy, rustfmt
+    - name: install cargo-ndk
+      uses: baptiste0928/cargo-install@v3
+      with:
+        crate: cargo-ndk
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do build-apk multi
   check-android-windows:
     permissions:
       contents: read
     runs-on: windows-latest
-    needs: [check-windows]
+    needs:
+    - check-windows
     steps:
-      - uses: actions/checkout@v7
-      - uses: ZhongRuoyu/setup-llvm@v0
-        with:
-          llvm-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-        with:  
-          targets: aarch64-linux-android, armv7-linux-androideabi
-          components: clippy, rustfmt
-      - name: install cargo-ndk
-        uses: baptiste0928/cargo-install@v3
-        with:
-          crate: cargo-ndk
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do build-apk multi
+    - uses: actions/checkout@v7
+    - uses: ZhongRuoyu/setup-llvm@v0
+      with:
+        llvm-version: 22
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: aarch64-linux-android, armv7-linux-androideabi
+        components: clippy, rustfmt
+    - name: install cargo-ndk
+      uses: baptiste0928/cargo-install@v3
+      with:
+        crate: cargo-ndk
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do build-apk multi
   check-android-macos:
     permissions:
       contents: read
     runs-on: macos-latest
-    needs: [check-macos]
+    needs:
+    - check-macos
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:  
-          targets: aarch64-linux-android, armv7-linux-androideabi
-          components: clippy, rustfmt
-      - name: install cargo-ndk
-        uses: baptiste0928/cargo-install@v3
-        with:
-          crate: cargo-ndk
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do build-apk multi
-  # check-ios:
-  # permissions:
-  #   contents: read
-  #   runs-on: macos-latest
-  #   needs: [check-macos]
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #     - uses: dtolnay/rust-toolchain@stable
-  #       with:  
-  #         targets: aarch64-apple-ios
-  #         components: clippy, rustfmt
-  #     - name: install cargo-lipo
-  #       uses: baptiste0928/cargo-install@v3
-  #       with:
-  #         crate: cargo-lipo
-  #     - uses: Swatinem/rust-cache@v2
-  #     - run: cargo do build-ios multi
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: aarch64-linux-android, armv7-linux-androideabi
+        components: clippy, rustfmt
+    - name: install cargo-ndk
+      uses: baptiste0928/cargo-install@v3
+      with:
+        crate: cargo-ndk
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do build-apk multi
   doc:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - name: Install dependencies
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update -o Acquire::Retries=5 
-          sudo apt install libfontconfig1-dev -o Acquire::Retries=5  -y
-          sudo apt install libasound2-dev -o Acquire::Retries=5 -y
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-targets: false # do doc needs a clean target/doc
-      - run: cargo do doc
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - name: Install dependencies
+      timeout-minutes: 5
+      run: "sudo apt-get update -o Acquire::Retries=5 \nsudo apt install libfontconfig1-dev -o Acquire::Retries=5\
+        \  -y\nsudo apt install libasound2-dev -o Acquire::Retries=5 -y\n"
+    - uses: Swatinem/rust-cache@v2
+      with:
+        cache-targets: false
+    - run: cargo do doc
   test-ubuntu:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     env:
       ZNG_TP_LICENSES: true
     steps:
@@ -222,10 +197,8 @@ jobs:
         tool: cargo-nextest
     - name: Install dependencies
       timeout-minutes: 5
-      run: |
-          sudo apt-get update -o Acquire::Retries=5 
-          sudo apt install libfontconfig1-dev -o Acquire::Retries=5  -y
-          sudo apt install libasound2-dev -o Acquire::Retries=5 -y
+      run: "sudo apt-get update -o Acquire::Retries=5 \nsudo apt install libfontconfig1-dev -o Acquire::Retries=5\
+        \  -y\nsudo apt install libasound2-dev -o Acquire::Retries=5 -y\n"
     - uses: actions/checkout@v7
     - uses: Swatinem/rust-cache@v2
     - run: cargo install cargo-zng --path crates/cargo-zng
@@ -234,11 +207,12 @@ jobs:
     permissions:
       contents: read
     runs-on: windows-latest
-    needs: [check-windows]
+    needs:
+    - check-windows
     env:
       ZNG_TP_LICENSES: true
-      CC: 'clang-cl'
-      CXX: 'clang-cl'
+      CC: clang-cl
+      CXX: clang-cl
     steps:
     - uses: ZhongRuoyu/setup-llvm@v0
       with:
@@ -263,7 +237,8 @@ jobs:
     permissions:
       contents: read
     runs-on: macos-latest
-    needs: [check-macos]
+    needs:
+    - check-macos
     env:
       ZNG_TP_LICENSES: true
     steps:
@@ -287,73 +262,73 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - name: Install dependencies
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update -o Acquire::Retries=5 
-          sudo apt install libfontconfig1-dev -o Acquire::Retries=5  -y
-          sudo apt install libasound2-dev -o Acquire::Retries=5 -y
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do test --doc
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - name: Install dependencies
+      timeout-minutes: 5
+      run: "sudo apt-get update -o Acquire::Retries=5 \nsudo apt install libfontconfig1-dev -o Acquire::Retries=5\
+        \  -y\nsudo apt install libasound2-dev -o Acquire::Retries=5 -y\n"
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do test --doc
   test-macro:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rust-src, rustfmt, clippy
-      - name: Install dependencies
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update -o Acquire::Retries=5 
-          sudo apt install libfontconfig1-dev -o Acquire::Retries=5  -y
-          sudo apt install libasound2-dev -o Acquire::Retries=5 -y
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo do test --macro --all
+    - uses: actions/checkout@v7
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: rust-src, rustfmt, clippy
+    - name: Install dependencies
+      timeout-minutes: 5
+      run: "sudo apt-get update -o Acquire::Retries=5 \nsudo apt install libfontconfig1-dev -o Acquire::Retries=5\
+        \  -y\nsudo apt install libasound2-dev -o Acquire::Retries=5 -y\n"
+    - uses: Swatinem/rust-cache@v2
+    - run: cargo do test --macro --all
   test-render-ubuntu:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [check-ubuntu]
+    needs:
+    - check-ubuntu
     steps:
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - name: install winit deps
-        timeout-minutes: 5
-        run: |
-             sudo apt-get update
-             sudo apt install libxkbcommon-x11-0
-      - uses: actions/checkout@v7
-      - name: Install dependencies
-        timeout-minutes: 5
-        run: |
-          sudo apt-get update -o Acquire::Retries=5 
-          sudo apt install libfontconfig1-dev -o Acquire::Retries=5  -y
-          sudo apt install libasound2-dev -o Acquire::Retries=5 -y
-      - uses: Swatinem/rust-cache@v2
-      - name: cargo do test --render --no-prebuilt
-        uses: coactions/setup-xvfb@6b00cf1889f4e1d5a48635647013c0508128ee1a
-        with:
-          run: cargo do test --render --no-prebuilt
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    - name: install winit deps
+      timeout-minutes: 5
+      run: 'sudo apt-get update
+
+        sudo apt install libxkbcommon-x11-0
+
+        '
+    - uses: actions/checkout@v7
+    - name: Install dependencies
+      timeout-minutes: 5
+      run: "sudo apt-get update -o Acquire::Retries=5 \nsudo apt install libfontconfig1-dev -o Acquire::Retries=5\
+        \  -y\nsudo apt install libasound2-dev -o Acquire::Retries=5 -y\n"
+    - uses: Swatinem/rust-cache@v2
+    - name: cargo do test --render --no-prebuilt
+      uses: coactions/setup-xvfb@6b00cf1889f4e1d5a48635647013c0508128ee1a
+      with:
+        run: cargo do test --render --no-prebuilt
   test-render-windows:
     permissions:
       contents: read
     runs-on: windows-latest
-    needs: [check-windows]
+    needs:
+    - check-windows
     env:
       ZNG_TP_LICENSES: true
-      CC: 'clang-cl'
-      CXX: 'clang-cl'
+      CC: clang-cl
+      CXX: clang-cl
     steps:
     - uses: ZhongRuoyu/setup-llvm@v0
       with:
@@ -368,7 +343,8 @@ jobs:
     permissions:
       contents: read
     runs-on: macos-latest
-    needs: [check-macos]
+    needs:
+    - check-macos
     env:
       ZNG_TP_LICENSES: true
     steps:
@@ -378,26 +354,24 @@ jobs:
     - uses: actions/checkout@v7
     - uses: Swatinem/rust-cache@v2
     - run: cargo do test --render --no-prebuilt
-
   test-all:
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    needs: [
-      check-release, 
-      check-wasm, 
-      check-android,
-      check-android-windows,
-      check-android-macos,
-      doc, 
-      test-ubuntu, 
-      test-windows, 
-      test-macos, 
-      test-doc, 
-      test-macro, 
-      test-render-ubuntu, 
-      test-render-windows, 
-      test-render-macos
-    ]
+    needs:
+    - check-release
+    - check-wasm
+    - check-android
+    - check-android-windows
+    - check-android-macos
+    - doc
+    - test-ubuntu
+    - test-windows
+    - test-macos
+    - test-doc
+    - test-macro
+    - test-render-ubuntu
+    - test-render-windows
+    - test-render-macos
     steps:
-      - run: exit 0
+    - run: exit 0
